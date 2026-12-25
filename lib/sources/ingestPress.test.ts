@@ -55,7 +55,7 @@ describe('ingestPress', () => {
       {
         fetchImpl: (async (url: string) =>
           url.includes('bad')
-            ? new Response('err', { status: 500 })
+            ? new Response('err', { status: 404 })
             : new Response(xml, { status: 200 })) as typeof fetch,
         upsert: async (posts) => posts.length,
       },
