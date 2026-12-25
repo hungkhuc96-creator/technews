@@ -2,15 +2,11 @@ import { createServiceClient } from '../lib/db/client.js';
 import { upsertPosts } from '../lib/db/posts.js';
 import { ingestHn } from '../lib/sources/ingestHn.js';
 import { createChat } from '../lib/summarize/llmClient.js';
+import { makeBatchedTranslate } from '../lib/summarize/batchTranslate.js';
 
 async function main() {
   const client = createServiceClient();
-  const chat = createChat();
-  const translate = (text: string) =>
-    chat(
-      'Dịch tiêu đề tin công nghệ sau sang tiếng Việt tự nhiên, gọn, giữ nguyên ' +
-      'thuật ngữ/tên riêng. CHỈ trả về bản dịch:\n\n' + text,
-    );
+  const translate = makeBatchedTranslate(createChat()); // gom lô → ít lượt gọi AI
 
   const result = await ingestHn({
     upsert: (posts) => upsertPosts(client, posts),

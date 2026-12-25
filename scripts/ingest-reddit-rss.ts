@@ -3,15 +3,11 @@ import { upsertPosts } from '../lib/db/posts.js';
 import { ingestRedditRss } from '../lib/sources/ingestRedditRss.js';
 import { REDDIT_SOURCES } from '../lib/sources/redditSeeds.js';
 import { createChat } from '../lib/summarize/llmClient.js';
+import { makeBatchedTranslate } from '../lib/summarize/batchTranslate.js';
 
 async function main() {
   const client = createServiceClient();
-  const chat = createChat();
-  const translate = (text: string) =>
-    chat(
-      'Dịch tiêu đề bài Reddit công nghệ sau sang tiếng Việt tự nhiên, gọn, giữ ' +
-      'nguyên thuật ngữ/tên riêng. CHỈ trả về bản dịch:\n\n' + text,
-    );
+  const translate = makeBatchedTranslate(createChat()); // gom lô → ít lượt gọi AI
 
   // XÁO thứ tự sub mỗi lượt: Reddit hay 429 giữa chừng (nhất là từ IP GitHub
   // dùng chung) — xáo để các sub thay phiên được đứng đầu hàng, qua vài lượt

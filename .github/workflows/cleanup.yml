@@ -1,9 +1,10 @@
-name: Dọn DB (hằng tuần)
+name: Dọn DB (hằng ngày)
 
-# Xóa cụm rỗng + cụm archive quá 30 ngày (kèm bài) để DB không phình vô hạn.
+# Xóa cụm rỗng + cụm archive quá 14 ngày (kèm bài) + bài đứng riêng quá 21 ngày,
+# để DB luôn dưới 500 MB của Supabase Free.
 on:
   schedule:
-    - cron: '30 18 * * 0'   # 18:30 UTC Chủ nhật (~01:30 sáng thứ 2 giờ VN)
+    - cron: '37 18 * * *'   # 18:37 UTC (~01:37 sáng giờ VN)
   workflow_dispatch: {}
 
 concurrency:

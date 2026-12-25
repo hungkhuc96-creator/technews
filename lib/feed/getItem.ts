@@ -17,11 +17,14 @@ export async function getFeedItem(client: SupabaseClient, id: string): Promise<F
   if (!UUID_RE.test(id)) return null;
 
   // 1) Thử cụm báo chí
-  const { data: cluster } = await client
+  const { data: cluster, error: clusterErr } = await client
     .from('clusters')
     .select('id, n_sources, source_types, heat_score, representative_post_id')
     .eq('id', id)
     .maybeSingle();
+
+  // Kho lỗi ≠ tin không tồn tại: ném lỗi để trang 404 giả không bị cache 1 giờ.
+  if (clusterErr) throw new Error(`getFeedItem đọc cluster lỗi: ${clusterErr.message}`);
 
   if (cluster?.representative_post_id) {
     const [{ data: post }, { data: sum }, { data: clusterPosts }] = await Promise.all([
@@ -75,11 +78,12 @@ export async function getFeedItem(client: SupabaseClient, id: string): Promise<F
   }
 
   // 2) Thử bài đứng riêng (YouTube/X/Reddit…)
-  const { data: p } = await client
+  const { data: p, error: postErr } = await client
     .from('posts')
     .select('id, source_type, title, text, url, published_at, image_url, metrics, author, video_summary_vi, sources(name)')
     .eq('id', id)
     .maybeSingle();
+  if (postErr) throw new Error(`getFeedItem đọc post lỗi: ${postErr.message}`);
   if (!p) return null;
 
   const sName = nameOf(p);

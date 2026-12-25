@@ -27,7 +27,6 @@ jobs:
           cat > .env.local <<EOF
           SUPABASE_URL=${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY=${{ secrets.SUPABASE_SERVICE_KEY }}
-          ANTHROPIC_API_KEY=${{ secrets.ANTHROPIC_API_KEY }}
           APIFY_TOKEN=${{ secrets.APIFY_TOKEN }}
           GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}
           EOF
@@ -39,7 +38,9 @@ jobs:
         continue-on-error: true        # Gemini lỗi/hết hạn mức không chặn ingest
         run: npm run summarize:videos
 
+      # TẠM TẮT 25/12/2026: actor kaitoeasyapi trên Apify đã ngừng vĩnh viễn (410 Gone).
       - name: Nạp X (Apify)
+        if: false
         continue-on-error: true        # X lỗi không chặn các bước trên
         run: npm run ingest:x
 

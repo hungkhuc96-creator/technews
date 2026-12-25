@@ -12,7 +12,7 @@ export async function runSummarize(
   client: SupabaseClient,
   chat: ChatFn,
   opts: { limit?: number; concurrency?: number } = {},
-): Promise<{ summarized: number; skipped: number }> {
+): Promise<{ summarized: number; skipped: number; failed: number }> {
   const limit = opts.limit ?? 40;
   const concurrency = opts.concurrency ?? 6;
   const { data: clusters, error } = await client
@@ -32,6 +32,7 @@ export async function runSummarize(
 
   let summarized = 0;
   let skipped = 0;
+  let failed = 0;
 
   // Tóm tắt 1 cụm (nếu nội dung đổi so với hash đã lưu). Gọi AI nên chạy SONG SONG
   // theo lô để top-N kịp trong thời gian cron.
@@ -73,8 +74,15 @@ export async function runSummarize(
   };
 
   for (let i = 0; i < ids.length; i += concurrency) {
-    await Promise.all(ids.slice(i, i + concurrency).map(one));
+    await Promise.all(
+      ids.slice(i, i + concurrency).map((id) =>
+        one(id).catch((err) => {
+          failed++; // 1 cụm lỗi (AI hết hạn mức, JSON hỏng) không được chặn các cụm khác
+          console.warn(`[runSummarize] bỏ qua cụm ${id}:`, (err as Error).message?.slice(0, 160));
+        }),
+      ),
+    );
   }
 
-  return { summarized, skipped };
+  return { summarized, skipped, failed };
 }

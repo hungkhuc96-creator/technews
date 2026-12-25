@@ -12,7 +12,15 @@ describe('fetchFeed', () => {
   it('ném lỗi khi status không OK', async () => {
     const fakeFetch = async () => new Response('nope', { status: 500 });
     await expect(
-      fetchFeed('https://example.com/feed', fakeFetch as typeof fetch),
+      fetchFeed('https://example.com/feed', fakeFetch as typeof fetch, {}, 0),
     ).rejects.toThrow('500');
+  });
+
+  it('503 chập chờn → thử lại rồi thành công', async () => {
+    let n = 0;
+    const fakeFetch = async () =>
+      ++n < 3 ? new Response('', { status: 503 }) : new Response('ok', { status: 200 });
+    expect(await fetchFeed('https://example.com/feed', fakeFetch as typeof fetch, {}, 0)).toBe('ok');
+    expect(n).toBe(3);
   });
 });

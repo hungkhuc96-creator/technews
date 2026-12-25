@@ -45,3 +45,21 @@ export function makeTitleTranslator(chat: ChatFn): (titles: string[]) => Promise
     return out;
   };
 }
+
+// Hàm dịch TỪNG tiêu đề nhưng tự GOM các lời gọi đồng thời thành lô — HN/Reddit/X
+// dịch song song nhiều bài, gọi AI từng bài sẽ đốt sạch hạn mức Gemini miễn phí.
+export function makeBatchedTranslate(chat: ChatFn): (text: string) => Promise<string> {
+  const translateAll = makeTitleTranslator(chat);
+  let queue: { text: string; done: (vi: string) => void }[] = [];
+  return (text) =>
+    new Promise<string>((done) => {
+      queue.push({ text, done });
+      if (queue.length > 1) return;
+      setTimeout(async () => {
+        const batch = queue;
+        queue = [];
+        const vi = await translateAll(batch.map((b) => b.text)); // không ném: lỗi → bản gốc
+        batch.forEach((b, i) => b.done(vi[i]));
+      }, 0);
+    });
+}
