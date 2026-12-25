@@ -1,7 +1,7 @@
 import type { NormalizedPost } from '../types';
 
-// Một item tweet từ actor apidojo/tweet-scraper (chỉ các trường ta dùng).
-interface Tweet {
+// Dạng tweet chung — mỗi actor Apify tự quy đổi về dạng này (xem xActors.ts).
+export interface Tweet {
   id?: string;
   url?: string;
   twitterUrl?: string;
@@ -30,6 +30,11 @@ function isDummy(t: Tweet): boolean {
   return t.id === '-1' || !t.author?.userName;
 }
 
+// Có actor (danek) không đánh dấu retweet dù query đã lọc → nhận qua tiền tố "RT @".
+function isRetweet(t: Tweet): boolean {
+  return !!t.isRetweet || /^RT @\w+:/.test(t.text ?? '');
+}
+
 // Tweet "rác": quá ngắn VÀ không kèm link. Tweet ngắn có link thường trỏ tới
 // bài báo nên giữ lại; còn các câu phản ứng kiểu "Amazing"/"Madness" thì bỏ.
 function isJunk(t: Tweet): boolean {
@@ -44,7 +49,7 @@ function isJunk(t: Tweet): boolean {
 // X xếp theo ĐỘ MỚI (getFeed dùng recencyHeat cho source_type 'x') — metrics chỉ để hiển thị.
 export function normalizeTweets(items: unknown[]): NormalizedPost[] {
   return (items as Tweet[])
-    .filter((t) => t && t.id && !isDummy(t) && !t.isRetweet && !t.isReply && !isJunk(t))
+    .filter((t) => t && t.id && !isDummy(t) && !isRetweet(t) && !t.isReply && !isJunk(t))
     .map((t) => {
       const handle = t.author?.userName ?? 'unknown';
       const cleanedText = cleanText(t.text ?? '');

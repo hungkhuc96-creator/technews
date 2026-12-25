@@ -7,8 +7,11 @@ export async function runActorGetItems(
   input: Record<string, unknown>,
   token: string,
   fetchImpl: FetchImpl = fetch,
+  maxChargeUsd?: number, // trần tiền cho lượt chạy này (Apify tự dừng khi chạm)
 ): Promise<unknown[]> {
-  const url = `https://api.apify.com/v2/acts/${actorId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}`;
+  const url = `https://api.apify.com/v2/acts/${actorId}/run-sync-get-dataset-items?token=${encodeURIComponent(token)}&timeout=120${
+    maxChargeUsd ? `&maxTotalChargeUsd=${maxChargeUsd}` : ''
+  }`;
   const res = await fetchImpl(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

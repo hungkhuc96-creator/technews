@@ -2,12 +2,10 @@ import { createServiceClient } from '../lib/db/client.js';
 import { upsertPosts } from '../lib/db/posts.js';
 import { ingestX } from '../lib/sources/ingestX.js';
 import { runActorGetItems } from '../lib/sources/apifyClient.js';
-import { X_HANDLES } from '../lib/sources/xSeeds.js';
+import { searchTweets } from '../lib/sources/xActors.js';
+import { X_HANDLES, X_NOISY } from '../lib/sources/xSeeds.js';
 import { createChat } from '../lib/summarize/llmClient.js';
 import { makeBatchedTranslate } from '../lib/summarize/batchTranslate.js';
-
-// kaitoeasyapi: pay-per-result rẻ, CHẠY ĐƯỢC trên gói Apify Free (apidojo chặn Free).
-const ACTOR = 'kaitoeasyapi~twitter-x-data-tweet-scraper-pay-per-result-cheapest';
 
 async function main() {
   const token = process.env.APIFY_TOKEN;
@@ -17,15 +15,16 @@ async function main() {
   const translate = makeBatchedTranslate(createChat()); // gom lô → ít lượt gọi AI
 
   const result = await ingestX(X_HANDLES, {
-    runActor: (input) => runActorGetItems(ACTOR, input, token),
+    search: (query, max) =>
+      searchTweets(query, max, (actor, input, maxUsd) =>
+        runActorGetItems(actor, input, token, fetch, maxUsd),
+      ),
+    noisy: X_NOISY,
     upsert: (posts) => upsertPosts(client, posts),
-    // LƯU Ý: actor kaito tính maxItems THEO TỪNG QUERY (không phải tổng) — với 37
-    // handle chia 3 query, 15/query ≈ 45 kết quả/lượt, ngang mức 40 cũ → giữ nguyên
-    // chi phí trong hạn mức $5 free/tháng của Apify.
-    maxItems: 15,
     translate,      // dịch caption sang tiếng Việt khi nạp
   });
   console.log('Ingest X xong:', result);
+  if (result.error) process.exitCode = 1; // hiện đỏ ở bước này thay vì chết âm thầm
 }
 
 main().catch((err) => {

@@ -38,9 +38,7 @@ jobs:
         continue-on-error: true        # Gemini lỗi/hết hạn mức không chặn ingest
         run: npm run summarize:videos
 
-      # TẠM TẮT 25/12/2026: actor kaitoeasyapi trên Apify đã ngừng vĩnh viễn (410 Gone).
       - name: Nạp X (Apify)
-        if: false
         continue-on-error: true        # X lỗi không chặn các bước trên
         run: npm run ingest:x
 

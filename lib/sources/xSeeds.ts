@@ -2,8 +2,8 @@
 // báo chí nữa: tweet của báo chỉ là link bài báo, đã trùng hoàn toàn với mục "Báo".
 // Giá trị riêng của X là góc nhìn/rò rỉ mà báo không có.
 //
-// Chi phí Apify KHÔNG tăng theo số handle: ingestX gộp tất cả vào 1 query và chặn
-// trần bằng maxItems (40/lần) — thêm handle chỉ mở rộng độ phủ, không tốn thêm.
+// Chi phí Apify: 15 handle/query, tối đa 15 tweet/query → thêm handle chỉ tốn thêm
+// khi vượt bội số 15.
 export const X_HANDLES: string[] = [
   // CEO / lãnh đạo hãng công nghệ
   'elonmusk', 'sama', 'sundarpichai', 'tim_cook', 'satyanadella',
@@ -25,3 +25,6 @@ export const X_HANDLES: string[] = [
   'OpenAI', 'AnthropicAI', 'nvidia', 'Google', 'GoogleDeepMind',
   'xai', 'perplexity_ai', 'Microsoft', 'Tesla',
 ];
+
+// Đăng quá dày (thử thật: 13/20 tweet mới nhất là của elonmusk) → query riêng, trần thấp.
+export const X_NOISY: string[] = ['elonmusk'];

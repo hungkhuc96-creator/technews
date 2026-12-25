@@ -1,17 +1,20 @@
-import { normalizeTweets } from './x';
+import { normalizeTweets, type Tweet } from './x';
 import type { NormalizedPost } from '../types';
 
 export interface XIngestDeps {
-  runActor: (input: Record<string, unknown>) => Promise<unknown[]>;
+  // Tìm tweet mới nhất cho 1 query (sản xuất: searchTweets — có nguồn dự phòng).
+  search: (query: string, max: number) => Promise<Tweet[]>;
   upsert: (posts: NormalizedPost[]) => Promise<number>;
-  maxItems?: number;  // trần kết quả — giữ THẤP để tiết kiệm chi phí Apify (§13)
+  maxPerQuery?: number; // trần tweet MỖI query — giữ THẤP để tiết kiệm chi phí Apify (§13)
+  // Handle đăng quá dày (vd elonmusk): tách query riêng, trần thấp để không lấn người khác.
+  noisy?: string[];
+  maxNoisy?: number;
   // Dịch caption sang tiếng Việt (lưu vào title; text vẫn giữ bản gốc tiếng Anh).
   translate?: (text: string) => Promise<string>;
 }
 
 // X giới hạn câu tìm kiếm ~512 ký tự → gộp tối đa 15 handle/query (an toàn kể cả
-// handle dài nhất 15 ký tự). Nhiều query vẫn là 1 lần chạy actor, và maxItems chặn
-// TỔNG kết quả nên chi phí Apify không tăng theo số handle.
+// handle dài nhất 15 ký tự).
 const HANDLES_PER_QUERY = 15;
 
 function buildQueries(handles: string[]): string[] {
@@ -27,16 +30,27 @@ export async function ingestX(
   handles: string[],
   deps: XIngestDeps,
 ): Promise<{ fetched: number; inserted: number; error?: string }> {
-  const maxItems = deps.maxItems ?? handles.length * 3;
-  // Query Twitter gộp handle (OR) + bỏ retweet/reply ngay tại nguồn → ÍT kết quả, rẻ.
-  const input: Record<string, unknown> = {
-    searchTerms: buildQueries(handles),
-    sort: 'Latest',
-    maxItems,
-  };
+  const noisy = new Set(deps.noisy ?? []);
+  const max = deps.maxPerQuery ?? 15;
+  const jobs = [
+    ...buildQueries(handles.filter((h) => !noisy.has(h))).map((q) => ({ q, max })),
+    ...buildQueries(handles.filter((h) => noisy.has(h))).map((q) => ({ q, max: deps.maxNoisy ?? 5 })),
+  ];
 
   try {
-    const items = await deps.runActor(input);
+    const items: Tweet[] = [];
+    let lastErr: unknown = null;
+    let okCount = 0;
+    for (const job of jobs) {
+      try {
+        items.push(...(await deps.search(job.q, job.max)));
+        okCount++;
+      } catch (err) {
+        lastErr = err; // 1 query hỏng không làm mất các query khác
+        console.warn('[ingestX] 1 query lỗi:', err instanceof Error ? err.message : err);
+      }
+    }
+    if (!okCount && lastErr) throw lastErr;
     let posts = normalizeTweets(items);
     // Dịch caption sang tiếng Việt: title = bản dịch, text = bản gốc tiếng Anh.
     if (deps.translate) {
